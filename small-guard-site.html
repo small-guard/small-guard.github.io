@@ -600,8 +600,9 @@ $$("[data-train]").forEach(function(b){
 });
 
 /* One tap on Send emails the full registration straight to Malik
-   (cc Ian) through FormSubmit's AJAX endpoint. No email app opens,
-   no second button, nothing saved anywhere else. */
+   (cc'd; Ian is the FormSubmit primary so he can click the one-time
+   activation) through FormSubmit's AJAX endpoint. No email app
+   opens, no second button, nothing saved anywhere else. */
 function emailToMalik(r){
   var ctrl=("AbortController" in window)?new AbortController():null;
   var timer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
@@ -610,7 +611,7 @@ function emailToMalik(r){
     headers:{"Content-Type":"application/json","Accept":"application/json"},
     body:JSON.stringify({
       _subject:"New Small Guard registration: "+r.athleteName.replace(/[\r\n]+/g," ")+" — "+r.program,
-      _cc:IAN_EMAIL,
+      _cc:MALIK_EMAIL,
       _replyto:r.email,
       _template:"table",
       _captcha:"false",
@@ -631,7 +632,7 @@ function emailToMalik(r){
     })
   };
   if(ctrl)opts.signal=ctrl.signal;
-  return fetch("https://formsubmit.co/ajax/"+MALIK_EMAIL,opts).then(function(res){
+  return fetch("https://formsubmit.co/ajax/"+IAN_EMAIL,opts).then(function(res){
     if(timer)clearTimeout(timer);
     if(!res.ok)return false;
     return res.json().catch(function(){return null}).then(function(d){
