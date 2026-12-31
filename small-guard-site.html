@@ -130,7 +130,6 @@ details .inner{display:grid;gap:1.25rem;padding-bottom:1rem}
 .done dl{max-width:32rem;margin:1.25rem auto 0;background:rgba(0,0,0,.5);border-radius:.75rem;padding:1rem 1.25rem;text-align:left}
 .done dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.125rem 1rem;padding:.25rem 0}
 .done dt{font-weight:700;color:var(--dim)} .done dd{margin:0;font-weight:800}
-.retry{display:block;width:100%;margin-top:1.75rem;border:0;border-radius:999px;background:var(--accent);color:#fff;padding:1.25rem 2rem;font-size:1.25rem;font-weight:800;text-transform:uppercase}
 .again{margin-top:1.75rem;border:0;border-radius:999px;background:#fff;color:#000;padding:.75rem 1.5rem;font-weight:800}
 [hidden]{display:none!important}
 /* proof */
@@ -234,15 +233,8 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
     <p class="lede">Pick a program and package, choose a weekend time, then send your info — all right here. Weekend sessions Saturday and Sunday at 9, 10, and 11 AM. This sends a <strong style="color:#fff">request — not a confirmed booking</strong>. No payment is taken here; Malik confirms your spot and how payment works.</p>
 
     <div id="done" class="done" role="status" hidden>
-      <div id="done-sent" hidden>
-        <h3 class="display">Sent to Malik ✓</h3>
-        <p>Done — your request was sent straight to Malik. Nothing else to tap, no email app needed.</p>
-      </div>
-      <div id="done-failed" hidden>
-        <h3 class="display">Didn't go through</h3>
-        <p>The email to Malik didn't send. Tap below to try again — one tap, that's it.</p>
-        <button type="button" id="retry" class="retry">↻ Retry sending to Malik</button>
-      </div>
+      <h3 class="display">One more tap ✓</h3>
+      <p>Your email app opened with everything filled in to Malik — just tap send there and you're done.</p>
       <p>Malik confirms your spot before your session — this isn't a confirmed booking yet.</p>
       <dl id="done-summary"></dl>
       <button type="button" id="again" class="again">Request for another athlete</button>
@@ -395,7 +387,7 @@ video::-webkit-media-controls,video::-webkit-media-controls-start-playback-butto
           <button type="button" id="back" class="back-btn">← Back</button>
           <button type="submit" id="send" class="send-btn">✉ Send to Malik</button>
         </div>
-        <p class="one-tap">One tap and it's sent straight to Malik — no email app, no second tap.</p>
+        <p class="one-tap">Your email app opens with everything filled in to Malik — just tap send there.</p>
       </form>
     </div>
   </section>
@@ -521,7 +513,6 @@ var MALIK_EMAIL="Small.guard1@gmail.com";
 var IAN_EMAIL="shotby.iannn@gmail.com";
 var BEST="Small Group (2–5 players) — $25/player";
 var state={program:"Private Training",tile:"Small Group Workouts",session:BEST,time:"Saturday 9 AM",trainer:"",step:1};
-var lastReg=null,sending=false;
 
 function $(s){return document.querySelector(s)}
 function $$(s){return Array.prototype.slice.call(document.querySelectorAll(s))}
@@ -599,53 +590,35 @@ $$("[data-train]").forEach(function(b){
   });
 });
 
-/* One tap on Send emails the full registration straight to Malik
-   (cc'd; Ian is the FormSubmit primary so he can click the one-time
-   activation) through FormSubmit's AJAX endpoint. No email app
-   opens, no second button, nothing saved anywhere else. */
+/* Same as KT's On The Move: Send to Malik opens the visitor's
+   email app prefilled to Malik (cc'd to Ian) with every
+   registration field in the body. They tap send there. */
 function emailToMalik(r){
-  var ctrl=("AbortController" in window)?new AbortController():null;
-  var timer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
-  var opts={
-    method:"POST",
-    headers:{"Content-Type":"application/json","Accept":"application/json"},
-    body:JSON.stringify({
-      _subject:"New Small Guard registration: "+r.athleteName.replace(/[\r\n]+/g," ")+" — "+r.program,
-      _cc:MALIK_EMAIL,
-      _replyto:r.email,
-      _template:"table",
-      _captcha:"false",
-      _honey:"",
-      Note:"New training request from the Small Guard website. This is a request, not a confirmed booking — Malik confirms the spot.",
-      Athlete:r.athleteName,
-      "Age / grade":r.ageGrade,
-      School:r.school,
-      "Parent / guardian":r.parentName,
-      "Parent email":r.email,
-      "Parent phone":r.phone,
-      Program:r.program,
-      Package:r.sessionType,
-      Trainer:r.trainer,
-      Level:r.level,
-      "Preferred time":r.preferred||"Not specified",
-      Goals:r.goals||"Not specified"
-    })
-  };
-  if(ctrl)opts.signal=ctrl.signal;
-  return fetch("https://formsubmit.co/ajax/"+IAN_EMAIL,opts).then(function(res){
-    if(timer)clearTimeout(timer);
-    if(!res.ok)return false;
-    return res.json().catch(function(){return null}).then(function(d){
-      return !!d&&(d.success===true||d.success==="true");
-    });
-  }).catch(function(){if(timer)clearTimeout(timer);return false});
+  var body=[
+    "New training request from the Small Guard website. This is a request, not a confirmed booking — Malik confirms the spot.",
+    "",
+    "Athlete: "+r.athleteName,
+    "Age / grade: "+r.ageGrade,
+    "School: "+r.school,
+    "Parent / guardian: "+r.parentName,
+    "Parent email: "+r.email,
+    "Parent phone: "+r.phone,
+    "Program: "+r.program,
+    "Package: "+r.tile+" · "+r.sessionType,
+    "Trainer: "+r.trainer,
+    "Level: "+r.level,
+    "Preferred time: "+(r.preferred||"Not specified"),
+    "Goals: "+(r.goals||"Not specified")
+  ].join("\n");
+  window.location.href="mailto:"+MALIK_EMAIL
+    +"?cc="+encodeURIComponent(IAN_EMAIL)
+    +"&subject="+encodeURIComponent("New Small Guard registration")
+    +"&body="+encodeURIComponent(body);
 }
 
-function showDone(ok,r){
+function showDone(r){
   $("#flow").hidden=true;
   var done=$("#done");done.hidden=false;
-  $("#done-sent").hidden=!ok;
-  $("#done-failed").hidden=ok;
   var rows=[["Athlete",r.athleteName],["Parent / guardian",r.parentName],["Age / grade",r.ageGrade],["School",r.school],["Package",r.tile+" · "+r.sessionType],["Trainer",r.trainer],["Requested time",r.time]];
   $("#done-summary").innerHTML=rows.map(function(x){return "<div><dt>"+esc(x[0])+"</dt><dd>"+esc(x[1])+"</dd></div>"}).join("");
   setTimeout(function(){done.scrollIntoView({behavior:"auto",block:"start"})},60);
@@ -653,7 +626,6 @@ function showDone(ok,r){
 
 $("#step2").addEventListener("submit",function(e){
   e.preventDefault();
-  if(sending)return;
   var get=function(id){return document.getElementById(id).value.trim()};
   if(!state.trainer){showError("Pick which trainer you want — or No preference.");return}
   if(!get("athleteName")||!get("parentName")||!get("age")||!get("grade")||!get("school")||!get("email")||!get("phone")){
@@ -669,28 +641,14 @@ $("#step2").addEventListener("submit",function(e){
     tile:state.tile,sessionType:state.session,trainer:state.trainer,level:get("level"),
     goals:get("goals"),preferred:preferred,time:state.time
   };
-  lastReg=reg;sending=true;
-  var btn=$("#send");btn.disabled=true;btn.textContent="Sending…";
-  emailToMalik(reg).then(function(ok){
-    sending=false;btn.disabled=false;btn.textContent="✉ Send to Malik";
-    showDone(ok,reg);
-  });
-});
-
-$("#retry").addEventListener("click",function(){
-  if(!lastReg||sending)return;
-  sending=true;
-  var btn=$("#retry");btn.disabled=true;btn.textContent="Sending…";
-  emailToMalik(lastReg).then(function(ok){
-    sending=false;btn.disabled=false;btn.textContent="↻ Retry sending to Malik";
-    showDone(ok,lastReg);
-  });
+  showDone(reg);
+  emailToMalik(reg);
 });
 
 $("#again").addEventListener("click",function(){
   $("#done").hidden=true;$("#flow").hidden=false;
   document.getElementById("step2").reset();
-  state.trainer="";state.step=1;lastReg=null;
+  state.trainer="";state.step=1;
   render();scrollPrograms();
 });
 
